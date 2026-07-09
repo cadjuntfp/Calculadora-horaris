@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Còmput d'hores del professorat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{
+  --paper:#EDF0F2; --card:#FFFFFF; --ink:#1D2A35; --muted:#5F6E7B; --line:#D6DDE3;
+  --accent:#0E5F55; --accent-ink:#0A473F; --accent-soft:#E1EFEB;
+  --err:#B3271E; --err-bg:#FBEAE8; --warn:#8A5B00; --warn-bg:#FBF2DA; --ok:#1E6B3A; --ok-bg:#E4F1E8;
+  --col-dd:#DCE9F5; --col-lect:#EAF1F8; --col-chl:#FBEFD3; --col-compl:#EAF1F8; --col-total:#DDEEE2;
+  --mono:'IBM Plex Mono',monospace; --sans:'Archivo',system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);font-size:14.5px;line-height:1.45}
+header{background:var(--ink);color:#fff;padding:20px 28px;display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+header h1{font-size:22px;font-weight:800;letter-spacing:-.02em}
+header .sub{color:#9FB0BC;font-size:13px;margin-top:3px}
+header .norma{font-family:var(--mono);font-size:11px;color:#9FB0BC;text-align:right;max-width:340px}
+.toolbar{background:var(--card);border-bottom:1px solid var(--line);padding:10px 28px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;position:sticky;top:0;z-index:6}
+button{font-family:var(--sans);font-size:13.5px;font-weight:600;border:1px solid var(--line);background:#fff;color:var(--ink);padding:7px 14px;border-radius:6px;cursor:pointer}
+button:hover{border-color:var(--accent);color:var(--accent-ink)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary:hover{background:var(--accent-ink);color:#fff}
+button.danger{color:var(--err)}
+button.danger:hover{border-color:var(--err)}
+button.mini{padding:3px 9px;font-size:12px}
+button.ghost{border:none;background:none;color:var(--muted);padding:2px 5px}
+button.ghost:hover{color:var(--err)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.spacer{flex:1}
+.contenidor{padding:18px 28px;display:flex;flex-direction:column;gap:18px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px}
+.panel > h2, details.panel summary{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);padding:12px 16px;border-bottom:1px solid var(--line)}
+details.panel summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between}
+details.panel summary::after{content:'▾';color:var(--accent)}
+details.panel[open] summary::after{content:'▴'}
+details.panel:not([open]) summary{border-bottom:none}
+.cfg-cos{padding:16px;display:grid;grid-template-columns:250px 1fr 1fr;gap:24px}
+@media(max-width:1100px){.cfg-cos{grid-template-columns:1fr}}
+.cfg-cos h3{font-size:13px;font-weight:700;color:var(--accent-ink);margin-bottom:10px}
+label{display:block;font-size:11px;font-weight:600;color:var(--muted);margin-bottom:3px}
+input[type=text],input[type=email],input[type=number],select,textarea{font-family:var(--sans);font-size:13.5px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);width:100%}
+input[type=number]{font-family:var(--mono)}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
+input[type=checkbox],input[type=radio]{width:15px;height:15px;accent-color:var(--accent);cursor:pointer}
+.dg-fila{display:flex;gap:8px;margin-bottom:6px;align-items:center}
+.subttl{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:12px 0 6px}
+.hint{font-size:12px;color:var(--muted);margin-top:6px}
+/* Dashboard de grups */
+.dash{padding:16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.dash-etapes{display:flex;gap:10px;flex-wrap:wrap;padding:14px 16px 0}
+.chip-etapa{font-size:12px;font-weight:600;padding:5px 12px;border-radius:20px;border:1px solid var(--line);background:#fff}
+.chip-etapa b{font-family:var(--mono)}
+.gcard{border:1px solid var(--line);border-radius:10px;padding:12px;background:#fff}
+.gcard .cap{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.gcard .nom{font-weight:700;font-size:14px}
+.gcard .et{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.gcard .xifres{font-family:var(--mono);font-size:12.5px;margin-bottom:6px}
+.barra{height:10px;border-radius:6px;background:#E8ECEF;overflow:hidden;position:relative}
+.barra i{display:block;height:100%;border-radius:6px;background:var(--accent);transition:width .3s}
+.barra.plena i{background:var(--ok)}
+.barra.exces i{background:#D99A00}
+.barra.buida i{background:#B9C4CC}
+.gcard .resta{font-size:11.5px;margin-top:5px;color:var(--muted)}
+.gcard .resta.err{color:var(--err);font-weight:600}
+.gcard .resta.ok{color:var(--ok);font-weight:600}
+.gcard .p2{font-size:11px;color:var(--muted);margin-top:6px;font-family:var(--mono)}
+/* Taula */
+table{border-collapse:collapse;font-size:13px}
+#taulaClaustre{min-width:100%}
+th{font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink);text-align:center;padding:7px 6px;border:1px solid var(--line);white-space:normal;background:#F2F5F7;position:sticky;top:53px;z-index:2;max-width:90px;vertical-align:middle}
+th.grup-dd{background:var(--col-dd)} th.grup-lect{background:var(--col-lect)} th.grup-chl{background:var(--col-chl)} th.grup-compl{background:var(--col-compl)} th.grup-total{background:var(--col-total)}
+td{padding:3px 5px;border:1px solid var(--line);vertical-align:middle;text-align:center}
+td.txt{text-align:left}
+td.num{font-family:var(--mono);font-size:13px}
+td.auto{background:#F7F9FA;font-weight:600}
+td.chl{background:var(--col-chl);font-weight:600;font-family:var(--mono);cursor:help}
+td.total{background:var(--col-total);font-weight:700;font-family:var(--mono)}
+td.total.err{background:var(--err-bg);color:var(--err)}
+td input[type=number]{border:none;background:transparent;width:52px;text-align:center;padding:4px 2px}
+td input[type=number]:focus{background:#fff;border:1px solid var(--accent)}
+td input[type=number]::-webkit-outer-spin-button,td input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+td input.nomInp{border:none;background:transparent;font-weight:600;font-size:13.5px;min-width:140px;text-align:left}
+td input.curtInp{border:none;background:transparent;width:64px;text-align:center;font-family:var(--mono);font-size:12px}
+td input.nomInp:focus,td input.curtInp:focus{background:#fff;border:1px solid var(--accent)}
+tr.dept td{background:var(--ink);color:#fff;font-weight:700;font-size:12.5px;letter-spacing:.03em;padding:7px 10px;text-align:left;border-color:var(--ink)}
+tr.dept td .comptador{font-family:var(--mono);font-weight:500;font-size:11px;color:#9FB0BC;margin-left:8px}
+tr.subtotal td{background:#F5F7F8;font-weight:600;font-size:12px;color:var(--muted)}
+tr.subtotal td.num{color:var(--ink)}
+tr.gran-total td{font-weight:700;border-top:2px solid var(--ink);background:#F5F7F8}
+tr.fila:hover td:not(.chl):not(.total){background:#F8FAF9}
+tr.fila.oberta td:not(.chl):not(.total){background:var(--accent-soft)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%}
+.dot.ok{background:var(--ok)}.dot.warn{background:#D99A00}.dot.err{background:var(--err)}
+.badge{font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px;white-space:nowrap}
+.badge.ok{background:var(--ok-bg);color:var(--ok)}.badge.warn{background:var(--warn-bg);color:var(--warn)}.badge.err{background:var(--err-bg);color:var(--err)}
+tr.afegir-linia td{padding:5px;border:1px solid var(--line);text-align:left}
+tr.afegir-linia button{color:var(--accent-ink);border-style:dashed}
+/* Fitxa */
+tr.fitxa > td{background:#F7FAF9;padding:16px 18px;border-bottom:2px solid var(--accent);text-align:left}
+.fitxa-grid{display:grid;grid-template-columns:minmax(340px,1fr) minmax(340px,1.1fr);gap:22px}
+@media(max-width:1000px){.fitxa-grid{grid-template-columns:1fr}}
+.fitxa-grid h3{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--accent-ink);margin-bottom:10px}
+.periode{border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:10px;background:#fff}
+.periode h4{font-size:13px;font-weight:700;margin-bottom:8px;display:flex;justify-content:space-between}
+.periode h4 .setm{font-family:var(--mono);font-size:11px;color:var(--muted);font-weight:500}
+.cols-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-top:10px}
+.desd-tag{font-size:10px;font-weight:700;color:var(--warn)}
+.residu{font-family:var(--mono);font-size:12.5px;margin-top:8px;padding:7px 10px;border-radius:6px;background:var(--accent-soft);color:var(--accent-ink)}
+.residu.neg{background:var(--err-bg);color:var(--err)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;margin-bottom:12px}
+.kpi{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fff}
+.kpi .v{font-family:var(--mono);font-size:19px;font-weight:600}
+.kpi .l{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-top:1px}
+.kpi.destacat{background:var(--accent-soft);border-color:var(--accent)}
+.kpi.destacat .v{color:var(--accent-ink)}
+.traca{border:1px dashed var(--accent);border-radius:8px;padding:10px 12px;background:#fff;margin-bottom:12px}
+.traca .pas{font-family:var(--mono);font-size:11.5px;padding:2px 0}
+.anotacio{border-left:4px solid var(--warn);background:var(--warn-bg);border-radius:0 8px 8px 0;padding:10px 14px;margin-bottom:12px}
+.anotacio h4{font-size:12px;font-weight:700;color:var(--warn);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}
+.anotacio .lin{font-family:var(--mono);font-size:12px;padding:2px 0;color:var(--ink)}
+.vals{display:flex;flex-direction:column;gap:5px}
+.val{font-size:12.5px;padding:6px 10px;border-radius:6px;display:flex;gap:8px;align-items:baseline}
+.val.ok{background:var(--ok-bg);color:var(--ok)}
+.val.warn{background:var(--warn-bg);color:var(--warn)}
+.val.err{background:var(--err-bg);color:var(--err)}
+.val .tag{font-family:var(--mono);font-size:10px;font-weight:600;text-transform:uppercase;flex:none}
+.taula-scroll{overflow:auto;padding:0 0 4px}
+.nota-peu{padding:0 28px 30px;font-size:12px;color:var(--muted);max-width:920px}
+/* Assistent */
+#velAssistent{position:fixed;inset:0;background:rgba(29,42,53,.55);z-index:40;display:none;align-items:flex-start;justify-content:center;overflow:auto;padding:5vh 16px}
+#velAssistent.actiu{display:flex}
+.assistent{background:var(--card);border-radius:12px;max-width:640px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+.assistent .cap{padding:18px 24px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+.assistent .cap h2{font-size:17px;font-weight:800}
+.assistent .prog{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.assistent .barra-prog{height:4px;background:#E8ECEF}
+.assistent .barra-prog i{display:block;height:100%;background:var(--accent);transition:width .25s}
+.assistent .cos{padding:24px}
+.assistent .pregunta{font-size:17px;font-weight:700;margin-bottom:4px}
+.assistent .ajuda{font-size:13px;color:var(--muted);margin-bottom:16px}
+.assistent .peu{padding:14px 24px;border-top:1px solid var(--line);display:flex;gap:8px}
+.opcions-si-no{display:flex;gap:10px}
+.opcions-si-no button{flex:1;padding:14px;font-size:15px;border-radius:8px}
+.opcions-si-no button.triat{background:var(--accent);border-color:var(--accent);color:#fff}
+.opcions-radio{display:flex;flex-direction:column;gap:8px}
+.opcions-radio button{text-align:left;padding:12px 14px;border-radius:8px;font-size:14.5px}
+.opcions-radio button.triat{background:var(--accent);border-color:var(--accent);color:#fff}
+.assistent .resum-final{max-height:55vh;overflow:auto}
+/* Sincronització */
+#estatSync{font-family:var(--mono);font-size:11.5px;color:var(--muted);display:flex;align-items:center;gap:6px}
+#estatSync .dot{width:8px;height:8px}
+.toast{position:fixed;bottom:20px;right:20px;background:var(--ink);color:#fff;padding:11px 16px;border-radius:8px;font-size:13px;z-index:60;box-shadow:0 4px 14px rgba(0,0,0,.25);max-width:340px}
+@media print{
+  .toolbar,header .norma,#cfgPanel,button,tr.afegir-linia,#velAssistent{display:none!important}
+  body{background:#fff;font-size:11px}
+  .contenidor{padding:6px}
+  header{background:#fff;color:#000;border-bottom:2px solid #000;padding:8px}
+  header .sub{color:#444}
+  .panel{border:none;break-inside:avoid}
+  th{position:static}
+  tr.fitxa{display:none}
+  @page{size:A3 landscape;margin:10mm}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Còmput d'hores del professorat</h1>
+    <div class="sub" id="subCurs">Confecció d'horaris · Centres públics de secundària</div>
+  </div>
+  <div class="norma">Segons l'annex «Instruccions sobre l'horari general, l'horari de l'alumnat i l'horari dels docents» — Conselleria d'Educació i Universitats (actualització juny 2026), apartat III.1.3</div>
+</header>
+
+<div class="toolbar">
+  <button class="primary" onclick="obreAssistent()">＋ Introdueix perfil de professor/a</button>
+  <button onclick="nouDepartament()">+ Departament (línia buida)</button>
+  <span class="spacer"></span>
+  <span id="estatSync"></span>
+  <button onclick="exportaJSON()">Exporta JSON</button>
+  <button onclick="document.getElementById('fitxer').click()">Importa JSON</button>
+  <input type="file" id="fitxer" accept=".json" style="display:none" onchange="importaJSON(event)">
+  <button onclick="window.print()">Imprimeix (A3)</button>
+</div>
+
+<div class="contenidor">
+
+  <details class="panel" id="cfgPanel">
+    <summary>Configuració del centre (curs, períodes, grups i columnes)</summary>
+    <div class="cfg-cos">
+      <div>
+        <h3>Curs i períodes</h3>
+        <label>Nom del curs</label>
+        <input type="text" id="inpCurs" onchange="cfg.curs=this.value;renderTot();desa()">
+        <div class="subttl">Períodes del curs (setmanes)</div>
+        <div id="cfgPeriodes"></div>
+        <button class="mini" onclick="afegeixPeriodeCfg()">+ Afegeix període</button>
+        <div class="hint">Al darrer període s'hi concentren les CHL dels docents d'FP. Els docents amb horari uniforme només emplenen el primer.</div>
+      </div>
+      <div>
+        <h3>Grups del centre</h3>
+        <div class="taula-scroll"><table id="taulaGrups"></table></div>
+        <button class="mini" onclick="afegeixGrup()">+ Afegeix grup</button>
+        <div class="hint">Objectiu = horari lectiu setmanal de l'alumnat (ESO i FPGB: 30 · Batxillerat i CF: 31). Per a un 2n de cicle, objectiu 0 al període FEMPO.</div>
+      </div>
+      <div>
+        <h3>Columnes de la taula</h3>
+        <div id="cfgCols"></div>
+        <button class="mini" onclick="afegeixCol()">+ Afegeix columna</button>
+        <div class="hint">Cada columna és «lectiva amb alumnes», «lectiva sense alumnes» o «complementària». El botó de ràdio marca la columna que rep el <strong>residu de guàrdies</strong> automàtic.</div>
+      </div>
+    </div>
+  </details>
+
+  <section class="panel">
+    <h2>Dashboard de grups — hores assignades fins a completar l'horari</h2>
+    <div class="dash-etapes" id="dashEtapes"></div>
+    <div class="dash" id="dashGrups"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Claustre per departaments</h2>
+    <div class="taula-scroll"><table id="taulaClaustre"></table></div>
+  </section>
+
+</div>
+
+<div class="nota-peu">
+  <strong>Notes de còmput.</strong> Valors en períodes de 55 minuts. <em>Total lectives</em> = lectives amb alumnes + lectives sense alumnes. <em>CHL</em>: automàtiques segons el diagrama oficial (pàg. 27; passa el cursor per damunt per veure la traça) + 1 si docència a &gt;180 alumnes; el <em>Total</em> les inclou i ha de quadrar amb la permanència (27 a jornada completa). Les <em>guàrdies</em> es calculen com a residu i s'aboquen automàticament a la columna marcada quan es desa un perfil des de l'assistent (o amb el botó «Ajusta guàrdies» de la fitxa); després podeu repartir-les entre biblioteca i pati. Per als docents d'FP, les CHL es generen al període de càrrega i es gaudeixen concentrades al darrer període; la fitxa mostra l'anotació amb el càlcul del 3r trimestre. Els desdoblaments compten al professor però no al grup.
+</div>
+
+<!-- Assistent -->
+<div id="velAssistent">
+  <div class="assistent">
+    <div class="cap"><h2>Perfil de professor/a</h2><span class="prog" id="wizProg"></span></div>
+    <div class="barra-prog"><i id="wizBarra" style="width:0%"></i></div>
+    <div class="cos" id="wizCos"></div>
+    <div class="peu">
+      <button onclick="tancaAssistent()">Cancel·la</button>
+      <span class="spacer"></span>
+      <button id="wizEnrere" onclick="wizPas(-1)">← Enrere</button>
+      <button id="wizSeguent" class="primary" onclick="wizPas(1)">Següent →</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============ CONFIGURACIÓ DEL SERVIDOR (opcional) ============
+   Deixa-ho buit per treballar en local (navegador).
+   Per activar el mode multiusuari, emplena amb les dades del teu
+   projecte de Supabase (Settings → API) i executa schema.sql.     */
+const SUPABASE_URL = '';
+const SUPABASE_ANON_KEY = '';
+const CLAU_DOCUMENT = 'horaris';
+/* ============================================================== */
+
+const uid = () => Math.random().toString(36).slice(2,9);
+const ETAPES = {ESO:{label:'ESO',obj:30}, FPGB:{label:'FP Grau Bàsic',obj:30}, BATX:{label:'Batxillerat',obj:31}, CFGM:{label:'CF Grau Mitjà',obj:31}, CFGS:{label:'CF Grau Superior',obj:31}, ALTRES:{label:'Altres',obj:30}};
+const JORNADES = {
+  completa:{label:'Completa', perm:27,   lectMin:18, lectMax:21},
+  dosterc: {label:'Reducció 1/3', perm:18, lectMin:12, lectMax:13},
+  mitja:   {label:'Mitja jornada', perm:13.5, lectMin:9, lectMax:10}
+};
+const TIPUS_COL = {dd:'Lectiva amb alumnes', lect:'Lectiva sense alumnes', compl:'Complementària'};
+let cfg=null, estat={docents:[], obert:null};
+
+function colsPerDefecte(){
+  const c=(nom,tipus,extra)=>Object.assign({id:uid(),nom,tipus},extra||{});
+  return [
+    c('Suports / altres amb alumnes','dd'),
+    c('Lectives sense alumnes','lect'),
+    c('Cap departament','lect'),
+    c('> 55 anys','lect'),
+    c('Comissions lectives','lect'),
+    c('Comissions complementàries','compl'),
+    c('Compl. FEMPO','compl'),
+    c('TOE','compl'),
+    c('RED','compl'),
+    c('MA','compl'),
+    c('Reunió departament','compl'),
+    c('Atenció famílies','compl'),
+    c('Guàrdies','compl',{guardia:true}),
+    c('Guàrdia biblioteca','compl'),
+    c('Guàrdia pati','compl')
+  ];
+}
+function cfgPerDefecte(){
+  return { curs:'2026-2027',
+    periodes:[{id:uid(),nom:'Ordinari (1r i 2n trim.)',setmanes:26},{id:uid(),nom:'FEMPO (3r trim.)',setmanes:11}],
+    grups:[], cols:colsPerDefecte() };
+}
+function perBuit(){ return {assig:[], cols:{}}; }
+function nouDocentObj(dept){
+  const d={id:uid(), nom:'', abrev:'', codi:'', dept:dept||'', jornada:'completa',
+    tutor:false, mes180:false, variable:false, notes:'', per:{}};
+  cfg.periodes.forEach(p=>d.per[p.id]=perBuit());
+  return d;
+}
+function normalitza(){
+  cfg.cols=cfg.cols||colsPerDefecte();
+  if(!cfg.cols.some(c=>c.guardia)){ const g=cfg.cols.find(c=>/gu[àa]rdi/i.test(c.nom)&&c.tipus==='compl'); if(g) g.guardia=true; }
+  estat.docents.forEach(d=>{ d.per=d.per||{}; cfg.periodes.forEach(p=>{ if(!d.per[p.id]) d.per[p.id]=perBuit(); if(!d.per[p.id].cols) d.per[p.id].cols={}; }); });
+}
+const colGuardies = () => cfg.cols.find(c=>c.guardia) || null;
+
+/* ================= CÀLCUL ================= */
+const f = n => (Math.round(n*100)/100).toLocaleString('ca-ES');
+const idsGrups = () => new Set(cfg.grups.map(g=>g.id));
+const objGrup = (g,pid) => (g.obj && g.obj[pid]!=null) ? g.obj[pid] : ETAPES[g.etapa].obj;
+function dadesPeriode(d,pid){
+  const base = d.variable ? d.per[pid] : d.per[cfg.periodes[0].id];
+  return base || perBuit();
+}
+function chlDiagrama(tutor, dd, lect){
+  let chl=0; const t=[];
+  if(tutor){
+    t.push(`Tutor? Sí`);
+    if(dd>=18){ chl=Math.min(dd-17,3); t.push(`Docència directa ${f(dd)} ≥ 18 → ${f(chl)} CHL [18→1 · 19→2 · 20→3]`); }
+    else if(dd>=16 && lect>18){ chl=Math.min(lect-18,3); t.push(`DD ${f(dd)} < 18 però ≥ 16, i ${f(lect)} lectius > 18 → ${f(chl)} CHL [19→1 · 20→2 · 21→3]`); }
+    else t.push(`DD ${f(dd)}, lectius ${f(lect)} → 0 CHL`);
+  } else {
+    t.push(`Tutor? No`);
+    if(dd>=16 && lect>18){ chl=Math.min(lect-18,3); t.push(`DD ${f(dd)} ≥ 16 i ${f(lect)} lectius > 18 → ${f(chl)} CHL [19→1 · 20→2 · 21→3]`); }
+    else t.push(`DD ${f(dd)}, lectius ${f(lect)} → 0 CHL`);
+  }
+  return {chl, passos:t};
+}
+function computa(d){
+  const ps=cfg.periodes;
+  const totalSet=ps.reduce((a,p)=>a+(+p.setmanes||0),0)||1;
+  const vg=idsGrups();
+  const colsDD=cfg.cols.filter(c=>c.tipus==='dd'), colsL=cfg.cols.filter(c=>c.tipus==='lect'), colsC=cfg.cols.filter(c=>c.tipus==='compl');
+  const perP=ps.map((p,i)=>{
+    const e=dadesPeriode(d,p.id);
+    let ddGrups=0;
+    (e.assig||[]).forEach(a=>{ if(vg.has(a.gid)) ddGrups+=+a.h||0; });
+    const cv=id=>+((e.cols||{})[id])||0;
+    const dd=ddGrups+colsDD.reduce((a,c)=>a+cv(c.id),0);
+    const lectSense=colsL.reduce((a,c)=>a+cv(c.id),0);
+    const compl=colsC.reduce((a,c)=>a+cv(c.id),0);
+    return {pid:p.id,nom:p.nom,setm:+p.setmanes||0,esDarrer:i===ps.length-1,ddGrups,dd,lectSense,lect:dd+lectSense,compl};
+  });
+  const w=fn=>perP.reduce((a,p)=>a+fn(p)*p.setm,0)/totalSet;
+  let traca=[];
+  perP.forEach((p,i)=>{
+    const r=chlDiagrama(d.tutor,p.dd,p.lect);
+    p.chlGen=Math.min(r.chl+(d.mes180?1:0), d.variable?99:3);
+    if(d.variable||i===0) traca.push({nom:p.nom,passos:r.passos.concat(d.mes180?['+1 CHL per docència a >180 alumnes']:[]),chl:p.chlGen});
+  });
+  if(!d.variable){ const c0=perP[0].chlGen; perP.forEach(p=>{p.chlGen=c0;p.chlGaudida=c0;}); }
+  else{
+    const totalCHLh=perP.reduce((a,p)=>a+p.chlGen*p.setm,0);
+    const darrer=perP[perP.length-1];
+    perP.forEach(p=>p.chlGaudida=p.esDarrer?(darrer.setm?totalCHLh/darrer.setm:0):0);
+  }
+  const J=JORNADES[d.jornada];
+  perP.forEach(p=>{ p.total=p.lect+p.compl+p.chlGaudida; p.residu=J.perm-p.total; });
+  const dd=w(p=>p.dd), lect=w(p=>p.lect), compl=w(p=>p.compl);
+  const chl=w(p=>p.chlGen), total=w(p=>p.total);
+  const p0=perP[0];
+  let anotacio=null;
+  if(d.variable&&perP.length>1){
+    const darrer=perP[perP.length-1];
+    const totalCHLh=perP.reduce((a,p)=>a+p.chlGen*p.setm,0);
+    anotacio={titol:`Anotacions per al període «${darrer.nom}»`,linies:[
+      `Lectius: ${f(p0.lect)} → ${f(darrer.lect)} setmanals (allibera ${f(p0.lect-darrer.lect)})`,
+      `CHL generades: ${perP.map(p=>`${f(p.chlGen)}/setm × ${p.setm} setm (${p.nom})`).join(' + ')} = ${f(totalCHLh)} períodes totals`,
+      `CHL a gaudir concentrades: ${f(totalCHLh)} ÷ ${darrer.setm} setm = ${f(darrer.chlGaudida)}/setmana`,
+      `Períodes a afegir a l\u2019horari (guàrdies, tasques FEMPO…): ${f(J.perm)} − ${f(darrer.chlGaudida)} CHL − ${f(darrer.lect)} lect − ${f(darrer.compl)} compl actuals = ${f(darrer.residu)}/setmana`
+    ]};
+  }
+  const vals=[]; const V=(lvl,tag,txt)=>vals.push({lvl,tag,txt});
+  perP.forEach((p,i)=>{
+    if(!d.variable&&i>0) return;
+    const etiq=d.variable?`«${p.nom}»: `:'';
+    if(Math.abs(p.residu)<=0.05) V('ok','Total',`${etiq}el total quadra amb la permanència de ${f(J.perm)} (${f(p.total)}).`);
+    else if(p.residu>0) V('err','Total',`${etiq}falten ${f(p.residu)} períodes per arribar a ${f(J.perm)} (ara ${f(p.total)}). Pots abocar-los a guàrdies amb «Ajusta guàrdies».`);
+    else V('err','Total',`${etiq}sobren ${f(-p.residu)} períodes respecte de ${f(J.perm)} (ara ${f(p.total)}).`);
+  });
+  if(lect<J.lectMin-0.005) V('err','Lectius',`Lectius (${f(lect)}${d.variable?' pond.':''}) per sota del mínim de ${J.lectMin}.`);
+  else if(lect>J.lectMax+0.005) V('err','Lectius',`Lectius (${f(lect)}${d.variable?' pond.':''}) per sobre del màxim de ${J.lectMax}.`);
+  else V('ok','Lectius',`Lectius dins del marge ${J.lectMin}–${J.lectMax} (${f(lect)}${d.variable?' pond.':''}).`);
+  if(d.jornada==='completa'){
+    if(dd<12-0.005) V('warn','Docència',`Docència directa (${f(dd)}${d.variable?' pond.':''}) per sota de 12 (exempts equip directiu i coord. TIC).`);
+    else if(dd>18+0.005) V('warn','Docència',`Docència directa (${f(dd)}) per sobre de 18: només excepcionalment; genera CHL.`);
+  }
+  perP.forEach(p=>{ if(p.lect>24+0.005) V('err','FP',`«${p.nom}»: ${f(p.lect)} lectius — mai no es poden superar els 24 setmanals.`); });
+  if(d.variable&&lect>21+0.005) V('err','FP',`El còmput anual ponderat (${f(lect)} lectius) supera els 21.`);
+  if(d.tutor&&d.jornada==='mitja') V('warn','Tutoria','És convenient no assignar tutoria amb mitja jornada (III.1.1.3).');
+  const pitjor=vals.some(v=>v.lvl==='err')?'err':(vals.some(v=>v.lvl==='warn')?'warn':'ok');
+  return {dd,lect,compl,chl,total,perP,p0,traca,anotacio,vals,pitjor};
+}
+function ajustaGuardies(d){
+  const col=colGuardies(); if(!col) return;
+  const ps = d.variable ? cfg.periodes : [cfg.periodes[0]];
+  ps.forEach(p=>{ d.per[p.id].cols[col.id]=0; });
+  const c=computa(d);
+  ps.forEach(p=>{
+    const pr=c.perP.find(x=>x.pid===p.id);
+    const val=Math.max(0,Math.round(pr.residu*100)/100);
+    if(val>0) d.per[p.id].cols[col.id]=val; else delete d.per[p.id].cols[col.id];
+  });
+}
+
+/* ================= PERSISTÈNCIA (local o servidor) ================= */
+const modeServidor = () => SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase;
+let sb=null, lastUpdatedAt=null, tSave=null;
+
+function toast(txt){
+  const el=document.createElement('div'); el.className='toast'; el.textContent=txt;
+  document.body.appendChild(el); setTimeout(()=>el.remove(),4500);
+}
+function estatSync(txt,cls){
+  document.getElementById('estatSync').innerHTML = txt?`<span class="dot ${cls||'ok'}"></span>${txt}`:'';
+}
+function desa(){
+  clearTimeout(tSave);
+  tSave=setTimeout(async ()=>{
+    const doc={v:5,cfg,docents:estat.docents};
+    if(modeServidor()){ await desaServidor(doc); return; }
+    const s=JSON.stringify(doc);
+    try{ if(window.storage){ await window.storage.set('comput-hores-prof-v5',s); return; } }catch(e){}
+    try{ if(window.localStorage) localStorage.setItem('comput-hores-prof-v5',s); }catch(e){}
+  },500);
+}
+async function desaServidor(doc){
+  estatSync('desant…','warn');
+  const q=sb.from('comput_horaris').update({dades:doc, updated_by:'web'}).eq('clau',CLAU_DOCUMENT);
+  const {data,error}= lastUpdatedAt ? await q.eq('updated_at',lastUpdatedAt).select() : await q.select();
+  if(error){ estatSync('error en desar','err'); toast('Error en desar: '+error.message); return; }
+  if(!data||!data.length){ // conflicte: algú altre ha desat abans
+    const {data:remot}=await sb.from('comput_horaris').select('*').eq('clau',CLAU_DOCUMENT).single();
+    if(remot){ aplicaRemot(remot); toast('Un altre usuari havia desat canvis: s\u2019han carregat les seves dades. Revisa i torna a introduir el darrer canvi.'); }
+    return;
+  }
+  lastUpdatedAt=data[0].updated_at;
+  estatSync('sincronitzat','ok');
+}
+function aplicaRemot(fila){
+  try{ const o=fila.dades; if(o&&o.cfg){ cfg=o.cfg; estat.docents=o.docents||[]; normalitza(); renderTot(); } }catch(e){}
+  lastUpdatedAt=fila.updated_at;
+}
+async function carrega(){
+  if(modeServidor()) return; // el mode servidor carrega després de l'autenticació
+  let raw=null;
+  try{ if(window.storage){ const r=await window.storage.get('comput-hores-prof-v5'); if(r&&r.value) raw=r.value; } }catch(e){}
+  if(!raw){ try{ if(window.localStorage) raw=localStorage.getItem('comput-hores-prof-v5'); }catch(e){} }
+  if(raw){ try{ const o=JSON.parse(raw); if(o&&(o.v===5||o.v===4)){ cfg=o.cfg; estat.docents=o.docents||[]; } }catch(e){} }
+  if(!cfg) cfg=cfgPerDefecte();
+  normalitza();
+}
+async function iniciaServidor(){
+  sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+  estatSync('connectant…','warn');
+  let {data,error}=await sb.from('comput_horaris').select('*').eq('clau',CLAU_DOCUMENT).maybeSingle();
+  if(error){ estatSync('error de connexió','err'); toast('No s\u2019ha pogut connectar amb el servidor: '+error.message); return; }
+  if(!data){
+    cfg=cfgPerDefecte(); normalitza();
+    const ins=await sb.from('comput_horaris').insert({clau:CLAU_DOCUMENT,dades:{v:5,cfg,docents:[]},updated_by:'web'}).select().single();
+    data=ins.data;
+  }
+  if(data) aplicaRemot(data);
+  estatSync('sincronitzat','ok');
+  sb.channel('canvis-horaris')
+    .on('postgres_changes',{event:'UPDATE',schema:'public',table:'comput_horaris',filter:`clau=eq.${CLAU_DOCUMENT}`},payload=>{
+      if(payload.new && payload.new.updated_at!==lastUpdatedAt){
+        aplicaRemot(payload.new);
+        toast('Dades actualitzades per un altre usuari');
+      }
+    }).subscribe();
+  renderTot();
+}
+
+/* ================= ACCIONS: CONFIG ================= */
+function afegeixPeriodeCfg(){ cfg.periodes.push({id:uid(),nom:'Nou període',setmanes:0}); normalitza(); renderTot(); desa(); }
+function eliminaPeriodeCfg(pid){
+  if(cfg.periodes.length<=1) return alert('Hi ha d\u2019haver com a mínim un període.');
+  cfg.periodes=cfg.periodes.filter(p=>p.id!==pid);
+  estat.docents.forEach(d=>delete d.per[pid]);
+  cfg.grups.forEach(g=>{ if(g.obj) delete g.obj[pid]; });
+  renderTot(); desa();
+}
+function setPeriodeCfg(pid,camp,val){
+  const p=cfg.periodes.find(x=>x.id===pid); if(!p) return;
+  p[camp]=camp==='setmanes'?Math.max(0,+val||0):val;
+  renderTot(); desa();
+}
+function afegeixGrup(){ cfg.grups.push({id:uid(),nom:'',etapa:'ESO',obj:{}}); renderTot(); desa(); }
+function eliminaGrup(gid){
+  const g=cfg.grups.find(x=>x.id===gid);
+  if(!confirm(`Vols eliminar el grup ${g&&g.nom?g.nom:''}?`)) return;
+  cfg.grups=cfg.grups.filter(x=>x.id!==gid); renderTot(); desa();
+}
+function setGrup(gid,camp,val){
+  const g=cfg.grups.find(x=>x.id===gid); if(!g) return;
+  if(camp==='etapa'){ g.etapa=val; g.obj={}; } else g[camp]=val;
+  renderTot(); desa();
+}
+function setGrupObj(gid,pid,val){
+  const g=cfg.grups.find(x=>x.id===gid); if(!g) return;
+  g.obj=g.obj||{};
+  if(val==='') delete g.obj[pid]; else g.obj[pid]=Math.max(0,+val||0);
+  renderTot(); desa();
+}
+function afegeixCol(){ cfg.cols.push({id:uid(),nom:'Nova columna',tipus:'compl'}); renderTot(); desa(); }
+function eliminaCol(cid){
+  const c=cfg.cols.find(x=>x.id===cid);
+  if(!confirm(`Vols eliminar la columna «${c?c.nom:''}»?`)) return;
+  cfg.cols=cfg.cols.filter(x=>x.id!==cid);
+  estat.docents.forEach(d=>Object.values(d.per).forEach(e=>{ if(e.cols) delete e.cols[cid]; }));
+  renderTot(); desa();
+}
+function setCol(cid,camp,val){ const c=cfg.cols.find(x=>x.id===cid); if(!c) return; c[camp]=val; renderTot(); desa(); }
+function marcaGuardia(cid){ cfg.cols.forEach(c=>c.guardia=(c.id===cid)); renderTot(); desa(); }
+function mouCol(cid,dir){
+  const i=cfg.cols.findIndex(x=>x.id===cid); if(i<0) return;
+  const j=i+dir; if(j<0||j>=cfg.cols.length) return;
+  [cfg.cols[i],cfg.cols[j]]=[cfg.cols[j],cfg.cols[i]];
+  renderTot(); desa();
+}
+
+/* ================= ACCIONS: DOCENTS ================= */
+function nouDepartament(){
+  const nom=prompt('Nom del nou departament / família professional:');
+  if(!nom||!nom.trim()) return;
+  nouDocentA(nom.trim());
+}
+function nouDocentA(dept){
+  const d=nouDocentObj(dept);
+  estat.docents.push(d); renderTot(); desa();
+  const el=document.querySelector(`tr[data-id="${d.id}"] .nomInp`); if(el) el.focus();
+}
+const docPer=id=>estat.docents.find(x=>x.id===id)||null;
+function eliminaDocent(id){
+  const d=docPer(id); if(!d) return;
+  if(!confirm(`Vols eliminar ${d.nom||'aquest docent'}?`)) return;
+  estat.docents=estat.docents.filter(x=>x.id!==id);
+  if(estat.obert===id) estat.obert=null;
+  renderTot(); desa();
+}
+function duplicaDocent(id){
+  const d=docPer(id); if(!d) return;
+  const c=JSON.parse(JSON.stringify(d)); c.id=uid(); c.nom=c.nom?c.nom+' (còpia)':'';
+  estat.docents.push(c); estat.obert=c.id; renderTot(); desa();
+}
+function toggleFitxa(id){ estat.obert=estat.obert===id?null:id; renderTot(); }
+function set(id,camp,val){ const d=docPer(id); if(!d) return; d[camp]=val; renderTot(); desa(); }
+function setColVal(id,pid,cid,val){
+  const d=docPer(id); if(!d) return;
+  const e=d.per[pid]; e.cols=e.cols||{};
+  if(val===''||+val===0) delete e.cols[cid]; else e.cols[cid]=+val||0;
+  renderTot(); desa();
+}
+function afegeixAssig(id,pid,gid){
+  if(!gid) return;
+  const d=docPer(id); if(!d) return;
+  d.per[pid].assig.push({gid,h:0,desd:false}); renderTot(); desa();
+}
+function setAssig(id,pid,i,camp,val){
+  const d=docPer(id); if(!d) return;
+  const a=d.per[pid].assig[i]; if(!a) return;
+  if(camp==='h') a.h=val===''?0:+val;
+  else if(camp==='desd') a.desd=!!val;
+  else if(camp==='gid') a.gid=val;
+  renderTot(); desa();
+}
+function treuAssig(id,pid,i){
+  const d=docPer(id); if(!d) return;
+  d.per[pid].assig.splice(i,1); renderTot(); desa();
+}
+function ferAjustaGuardies(id){
+  const d=docPer(id); if(!d) return;
+  ajustaGuardies(d); renderTot(); desa();
+}
+function exportaJSON(){
+  const blob=new Blob([JSON.stringify({v:5,cfg,docents:estat.docents},null,2)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download=`comput-hores-${(cfg.curs||'curs').replace(/\s+/g,'')}.json`; a.click(); URL.revokeObjectURL(a.href);
+}
+function importaJSON(ev){
+  const file=ev.target.files[0]; if(!file) return;
+  const r=new FileReader();
+  r.onload=()=>{ try{
+      const o=JSON.parse(r.result);
+      if(o&&(o.v===5||o.v===4)&&o.cfg){ cfg=o.cfg; estat.docents=o.docents||[]; estat.obert=null; normalitza(); renderTot(); desa(); }
+      else alert('El fitxer no té el format esperat.');
+    }catch(e){ alert('No s\u2019ha pogut llegir el fitxer JSON.'); } };
+  r.readAsText(file); ev.target.value='';
+}
+
+/* ================= ASSISTENT (formulari pregunta a pregunta) ================= */
+let wiz={pas:0, d:null};
+function obreAssistent(){
+  wiz={pas:0, d:nouDocentObj('')};
+  document.getElementById('velAssistent').classList.add('actiu');
+  renderWiz();
+}
+function tancaAssistent(){ document.getElementById('velAssistent').classList.remove('actiu'); }
+
+function passosWiz(){
+  const d=wiz.d;
+  const passos=[];
+  passos.push({titol:'A quin departament o família professional pertany?',
+    ajuda:'Els docents s\u2019agrupen automàticament per departament al llistat.',
+    render:c=>{
+      const depts=[...new Set(estat.docents.map(x=>x.dept).filter(Boolean))].sort();
+      c.innerHTML=`<input type="text" id="w-dept" list="ldepts" value="${esc(d.dept)}" placeholder="p. ex. Anglès, Comerç i màrqueting…" autofocus>
+        <datalist id="ldepts">${depts.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`;
+      c.querySelector('#w-dept').oninput=e=>d.dept=e.target.value;
+    },
+    valida:()=>d.dept.trim()?null:'Indica el departament.'});
+  passos.push({titol:'Nom del professor/a',
+    ajuda:'Pots afegir-hi també l\u2019abreviació i el codi del vostre full.',
+    render:c=>{
+      c.innerHTML=`<div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px">
+        <div><label>Nom i llinatges</label><input type="text" id="w-nom" value="${esc(d.nom)}"></div>
+        <div><label>Abreviació</label><input type="text" id="w-abrev" value="${esc(d.abrev)}"></div>
+        <div><label>Codi</label><input type="text" id="w-codi" value="${esc(d.codi)}"></div></div>`;
+      c.querySelector('#w-nom').oninput=e=>d.nom=e.target.value;
+      c.querySelector('#w-abrev').oninput=e=>d.abrev=e.target.value;
+      c.querySelector('#w-codi').oninput=e=>d.codi=e.target.value;
+    },
+    valida:()=>d.nom.trim()?null:'Indica com a mínim el nom.'});
+  passos.push({titol:'És professorat de cicles formatius amb FEMPO?',
+    ajuda:'Si l\u2019alumnat dels seus grups fa formació en empresa al 3r trimestre i el seu horari canvia, respon Sí: introduiràs l\u2019horari dels dos períodes i les CHL es concentraran al 3r trimestre.',
+    render:c=>renderSiNo(c,d.variable,v=>{d.variable=v;})});
+  passos.push({titol:'Quina jornada té?',
+    render:c=>{
+      c.innerHTML=`<div class="opcions-radio">${Object.entries(JORNADES).map(([k,v])=>
+        `<button class="${d.jornada===k?'triat':''}" onclick="wiz.d.jornada='${k}';renderWiz()">${v.label} <span style="float:right;font-family:var(--mono);font-size:12px">${v.lectMin}–${v.lectMax} lectius · perm. ${v.perm}</span></button>`).join('')}</div>`;
+    }});
+  passos.push({titol:'És tutor/a de grup?',
+    ajuda:'Important per al càlcul de CHL: l\u2019hora de tutoria compta com a docència directa (inclou-la a les hores del grup).',
+    render:c=>renderSiNo(c,d.tutor,v=>{d.tutor=v;})});
+  passos.push({titol:'Té 55 anys o més?',
+    ajuda:'S\u2019hi afegiran 2 períodes lectius de reducció (columna «> 55 anys»).',
+    render:c=>{
+      const col=cfg.cols.find(x=>/55/.test(x.nom));
+      const te=col&&+((d.per[cfg.periodes[0].id].cols||{})[col.id])>0;
+      renderSiNo(c,te,v=>{
+        if(col) cfg.periodes.forEach(p=>{ if(v) d.per[p.id].cols[col.id]=2; else delete d.per[p.id].cols[col.id]; });
+      });
+    }});
+  passos.push({titol:'Imparteix docència a més de 180 alumnes?',
+    ajuda:'Si és així, li correspon 1 CHL addicional.',
+    render:c=>renderSiNo(c,d.mes180,v=>{d.mes180=v;})});
+  // Passos d'hores per període
+  const psWiz = d.variable ? cfg.periodes : [cfg.periodes[0]];
+  psWiz.forEach((p,idx)=>{
+    passos.push({titol: d.variable?`Docència amb alumnes — ${p.nom}`:'Docència amb alumnes per grups',
+      ajuda:'Afegeix cada grup on fa classe i les hores setmanals. Marca DESD. si són hores de desdoblament (compten al professor però no al grup). Recorda incloure-hi l\u2019hora de tutoria.',
+      render:c=>{
+        if(!cfg.grups.length){ c.innerHTML='<div class="hint">⚠ Encara no hi ha grups definits. Tanca l\u2019assistent i defineix-los a «Configuració del centre».</div>'; return; }
+        const e=d.per[p.id];
+        const pinta=()=>{
+          c.innerHTML=(e.assig||[]).map((a,i)=>`<div class="dg-fila">
+            <select data-i="${i}" data-c="gid" style="flex:2">${cfg.grups.map(g=>`<option value="${g.id}"${g.id===a.gid?' selected':''}>${esc(g.nom)||'(sense nom)'}</option>`).join('')}</select>
+            <input type="number" min="0" step="0.5" value="${a.h}" data-i="${i}" data-c="h" style="max-width:80px">
+            <label style="display:flex;align-items:center;gap:4px;margin:0"><input type="checkbox" ${a.desd?'checked':''} data-i="${i}" data-c="desd"><span class="desd-tag">DESD.</span></label>
+            <button class="ghost" data-i="${i}" data-c="del">✕</button>
+          </div>`).join('')+
+          `<div class="dg-fila"><select id="w-noug" style="flex:2"><option value="">— Tria un grup —</option>${cfg.grups.map(g=>`<option value="${g.id}">${esc(g.nom)||'(sense nom)'}</option>`).join('')}</select><button class="mini" id="w-addg">+ Afegeix grup</button></div>
+          ${d.variable&&idx>0?`<div class="hint">Al període FEMPO només hi consten els grups que mantenen classe (els 2n de cicle normalment desapareixen).</div>`:''}`;
+          c.querySelectorAll('[data-c]').forEach(el=>{
+            const i=+el.dataset.i, camp=el.dataset.c;
+            if(camp==='del') el.onclick=()=>{e.assig.splice(i,1);pinta();};
+            else el.onchange=ev=>{ if(camp==='h')e.assig[i].h=+ev.target.value||0; else if(camp==='desd')e.assig[i].desd=ev.target.checked; else e.assig[i].gid=ev.target.value; };
+          });
+          c.querySelector('#w-addg').onclick=()=>{ const g=c.querySelector('#w-noug').value; if(g){ e.assig.push({gid:g,h:0,desd:false}); pinta(); } };
+        };
+        pinta();
+      }});
+    passos.push({titol: d.variable?`Altres hores — ${p.nom}`:'Altres hores lectives i complementàries',
+      ajuda:'Deixa en blanc el que no pertoqui. Les guàrdies NO s\u2019introdueixen: es calcularan automàticament com a residu fins a la permanència.',
+      render:c=>{
+        const e=d.per[p.id];
+        const colsMostrar=cfg.cols.filter(x=>!x.guardia);
+        c.innerHTML=`<div class="cols-grid" style="margin-top:0">${colsMostrar.map(col=>`
+          <div><label title="${esc(TIPUS_COL[col.tipus])}">${esc(col.nom)} <span style="font-weight:400;color:${col.tipus==='compl'?'var(--muted)':'var(--accent-ink)'}">(${col.tipus==='compl'?'compl.':'lectiva'})</span></label>
+          <input type="number" min="0" step="0.5" value="${(e.cols||{})[col.id]??''}" placeholder="0" data-cid="${col.id}"></div>`).join('')}</div>`;
+        c.querySelectorAll('[data-cid]').forEach(el=>{
+          el.onchange=ev=>{ const v=ev.target.value; if(v===''||+v===0) delete e.cols[el.dataset.cid]; else e.cols[el.dataset.cid]=+v||0; };
+        });
+      }});
+  });
+  passos.push({titol:'Resum i càlcul',
+    ajuda:'Revisa les CHL, les guàrdies resultants i les validacions abans de desar.',
+    render:c=>{
+      const dc=JSON.parse(JSON.stringify(d));
+      // simulem l'ajust de guàrdies sobre una còpia
+      const tmp=estat.docents; // computa usa cfg global, no estat
+      const copia=Object.assign(Object.create(Object.getPrototypeOf(dc)),dc);
+      ajustaGuardies(copia);
+      const cx=computa(copia);
+      const col=colGuardies();
+      const guardiesTxt=cx.perP.filter((p,i)=>copia.variable||i===0).map(p=>`${copia.variable?p.nom+': ':''}${f(+((copia.per[p.pid].cols||{})[col?col.id:''])||0)} guàrdies/setm`).join(' · ');
+      c.innerHTML=`<div class="resum-final">
+        <div class="kpis">
+          <div class="kpi"><div class="v">${f(cx.dd)}</div><div class="l">Amb alumnes</div></div>
+          <div class="kpi"><div class="v">${f(cx.lect)}</div><div class="l">Total lectives</div></div>
+          <div class="kpi destacat"><div class="v">${f(cx.chl)}</div><div class="l">CHL</div></div>
+          <div class="kpi destacat"><div class="v">${f(cx.total)}</div><div class="l">Total</div></div>
+        </div>
+        <div class="residu">Guàrdies assignades automàticament → ${guardiesTxt}</div>
+        ${cx.anotacio?`<div class="anotacio" style="margin-top:10px"><h4>${esc(cx.anotacio.titol)}</h4>${cx.anotacio.linies.map(l=>`<div class="lin">▸ ${esc(l)}</div>`).join('')}</div>`:''}
+        <div class="traca" style="margin-top:10px">${cx.traca.map(t=>`${cx.traca.length>1?`<div class="pas" style="color:var(--muted)">— ${esc(t.nom)} —</div>`:''}${t.passos.map(pp=>`<div class="pas">▸ ${esc(pp)}</div>`).join('')}`).join('')}</div>
+        <div class="vals" style="margin-top:10px">${cx.vals.map(v=>`<div class="val ${v.lvl}"><span class="tag">${v.lvl==='ok'?'✓':v.lvl==='warn'?'!':'✕'} ${esc(v.tag)}</span><span>${v.txt}</span></div>`).join('')}</div>
+      </div>`;
+    },
+    esFinal:true});
+  return passos;
+}
+function renderSiNo(c,valor,cb){
+  c.innerHTML=`<div class="opcions-si-no">
+    <button id="w-si" class="${valor?'triat':''}">Sí</button>
+    <button id="w-no" class="${!valor?'triat':''}">No</button></div>`;
+  c.querySelector('#w-si').onclick=()=>{cb(true);renderWiz();};
+  c.querySelector('#w-no').onclick=()=>{cb(false);renderWiz();};
+}
+function renderWiz(){
+  const passos=passosWiz();
+  if(wiz.pas>=passos.length) wiz.pas=passos.length-1;
+  const p=passos[wiz.pas];
+  document.getElementById('wizProg').textContent=`${wiz.pas+1} / ${passos.length}`;
+  document.getElementById('wizBarra').style.width=((wiz.pas+1)/passos.length*100)+'%';
+  const cos=document.getElementById('wizCos');
+  cos.innerHTML=`<div class="pregunta">${esc(p.titol)}</div>${p.ajuda?`<div class="ajuda">${p.ajuda}</div>`:''}<div id="wizCamp"></div>`;
+  p.render(cos.querySelector('#wizCamp'));
+  document.getElementById('wizEnrere').disabled=wiz.pas===0;
+  document.getElementById('wizSeguent').textContent=p.esFinal?'✓ Desa el docent':'Següent →';
+  const inp=cos.querySelector('input[type=text]'); if(inp) inp.focus();
+}
+function wizPas(dir){
+  const passos=passosWiz();
+  const p=passos[wiz.pas];
+  if(dir>0){
+    if(p.valida){ const err=p.valida(); if(err){ alert(err); return; } }
+    if(p.esFinal){
+      ajustaGuardies(wiz.d);
+      estat.docents.push(wiz.d);
+      estat.obert=wiz.d.id;
+      tancaAssistent(); renderTot(); desa();
+      toast(`${wiz.d.nom} afegit a ${wiz.d.dept}.`);
+      return;
+    }
+  }
+  wiz.pas=Math.max(0,wiz.pas+dir);
+  renderWiz();
+}
+
+/* ================= RENDER ================= */
+function esc(s){ return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+function renderCfg(){
+  document.getElementById('inpCurs').value=cfg.curs||'';
+  document.getElementById('subCurs').textContent=`Confecció d'horaris · Curs ${cfg.curs||''} · Centres públics de secundària`;
+  document.getElementById('cfgPeriodes').innerHTML=cfg.periodes.map(p=>`
+    <div class="dg-fila">
+      <input type="text" value="${esc(p.nom)}" onchange="setPeriodeCfg('${p.id}','nom',this.value)" style="flex:2">
+      <input type="number" min="0" step="1" value="${p.setmanes}" onchange="setPeriodeCfg('${p.id}','setmanes',this.value)" title="setmanes" style="max-width:65px">
+      ${cfg.periodes.length>1?`<button class="mini danger" onclick="eliminaPeriodeCfg('${p.id}')">✕</button>`:''}
+    </div>`).join('');
+  const t=document.getElementById('taulaGrups');
+  if(!cfg.grups.length) t.innerHTML='<tr><td class="hint" style="padding:10px;border:none">Encara no hi ha grups.</td></tr>';
+  else{
+    const capObj=cfg.periodes.map(p=>`<th title="${esc(p.nom)}">Obj. ${esc(p.nom.length>12?p.nom.slice(0,10)+'…':p.nom)}</th>`).join('');
+    t.innerHTML=`<thead><tr><th>Grup</th><th>Etapa</th>${capObj}<th></th></tr></thead><tbody>`+
+      cfg.grups.map(g=>`<tr>
+        <td class="txt"><input type="text" value="${esc(g.nom)}" placeholder="1r ESO A" onchange="setGrup('${g.id}','nom',this.value)" style="min-width:90px"></td>
+        <td><select onchange="setGrup('${g.id}','etapa',this.value)">${Object.entries(ETAPES).map(([k,v])=>`<option value="${k}"${k===g.etapa?' selected':''}>${v.label}</option>`).join('')}</select></td>
+        ${cfg.periodes.map(p=>`<td><input type="number" min="0" step="1" value="${objGrup(g,p.id)}" onchange="setGrupObj('${g.id}','${p.id}',this.value)" style="width:55px;text-align:center"></td>`).join('')}
+        <td><button class="mini danger" onclick="eliminaGrup('${g.id}')">✕</button></td>
+      </tr>`).join('')+'</tbody>';
+  }
+  document.getElementById('cfgCols').innerHTML=cfg.cols.map((c,i)=>`
+    <div class="dg-fila">
+      <input type="radio" name="colg" ${c.guardia?'checked':''} ${c.tipus==='compl'?'':'disabled'} onchange="marcaGuardia('${c.id}')" title="Columna del residu de guàrdies">
+      <button class="ghost" onclick="mouCol('${c.id}',-1)" ${i===0?'disabled':''}>↑</button>
+      <button class="ghost" onclick="mouCol('${c.id}',1)" ${i===cfg.cols.length-1?'disabled':''}>↓</button>
+      <input type="text" value="${esc(c.nom)}" onchange="setCol('${c.id}','nom',this.value)" style="flex:2">
+      <select onchange="setCol('${c.id}','tipus',this.value)" style="flex:1.4">${Object.entries(TIPUS_COL).map(([k,v])=>`<option value="${k}"${k===c.tipus?' selected':''}>${v}</option>`).join('')}</select>
+      <button class="mini danger" onclick="eliminaCol('${c.id}')">✕</button>
+    </div>`).join('');
+}
+
+function renderDash(){
+  const cont=document.getElementById('dashGrups');
+  const etap=document.getElementById('dashEtapes');
+  if(!cfg.grups.length){ etap.innerHTML=''; cont.innerHTML='<div class="hint" style="padding:4px 2px 12px">Defineix els grups del centre a la configuració per veure el dashboard.</div>'; return; }
+  const p0=cfg.periodes[0];
+  const sumes={}; cfg.grups.forEach(g=>sumes[g.id]=Object.fromEntries(cfg.periodes.map(p=>[p.id,0])));
+  estat.docents.forEach(d=>{
+    cfg.periodes.forEach(p=>{
+      const e=dadesPeriode(d,p.id);
+      (e.assig||[]).forEach(a=>{ if(sumes[a.gid]&&!a.desd) sumes[a.gid][p.id]+=+a.h||0; });
+    });
+  });
+  // Xips per etapa (període principal)
+  const perEtapa={};
+  cfg.grups.forEach(g=>{
+    perEtapa[g.etapa]=perEtapa[g.etapa]||{a:0,o:0};
+    perEtapa[g.etapa].a+=sumes[g.id][p0.id];
+    perEtapa[g.etapa].o+=objGrup(g,p0.id);
+  });
+  etap.innerHTML=Object.entries(perEtapa).map(([k,v])=>
+    `<span class="chip-etapa">${ETAPES[k].label}: <b>${f(v.a)} / ${f(v.o)}</b></span>`).join('');
+  // Targetes per grup
+  cont.innerHTML=cfg.grups.map(g=>{
+    const a=sumes[g.id][p0.id], o=objGrup(g,p0.id), dif=o-a;
+    const pct=o>0?Math.min(100,a/o*100):0;
+    const cls=a===0?'buida':(Math.abs(dif)<=0.005?'plena':(dif<0?'exces':''));
+    const resta=Math.abs(dif)<=0.005?'<span class="resta ok">✓ Horari complet</span>':(dif>0?`<span class="resta err">Falten ${f(dif)} períodes</span>`:`<span class="resta" style="color:var(--warn)">+${f(-dif)} de més (desd.?)</span>`);
+    const altres=cfg.periodes.slice(1).map(p=>{
+      const a2=sumes[g.id][p.id], o2=objGrup(g,p.id);
+      return `<div class="p2">${esc(p.nom)}: ${f(a2)} / ${f(o2)}</div>`;
+    }).join('');
+    return `<div class="gcard">
+      <div class="cap"><span class="nom">${esc(g.nom)||'(sense nom)'}</span><span class="et">${ETAPES[g.etapa].label}</span></div>
+      <div class="xifres"><b>${f(a)}</b> / ${f(o)} períodes</div>
+      <div class="barra ${cls}"><i style="width:${pct}%"></i></div>
+      ${resta}${altres}
+    </div>`;
+  }).join('');
+}
+
+function fitxaHTML(d){
+  const c=computa(d);
+  const periodesVisibles=d.variable?cfg.periodes:[cfg.periodes[0]];
+  const entrada=periodesVisibles.map(p=>{
+    const e=d.per[p.id];
+    const pr=c.perP.find(x=>x.pid===p.id);
+    const files=(e.assig||[]).map((a,i)=>{
+      const opGr=cfg.grups.map(g=>`<option value="${g.id}"${g.id===a.gid?' selected':''}>${esc(g.nom)||'(sense nom)'}</option>`).join('');
+      return `<div class="dg-fila">
+        <select onchange="setAssig('${d.id}','${p.id}',${i},'gid',this.value)" style="flex:2">${opGr}</select>
+        <input type="number" min="0" step="0.5" value="${a.h}" onchange="setAssig('${d.id}','${p.id}',${i},'h',this.value)" style="max-width:70px">
+        <label style="display:flex;align-items:center;gap:4px;margin:0;cursor:pointer" title="Desdoblament: compta al professor però no al grup">
+          <input type="checkbox" ${a.desd?'checked':''} onchange="setAssig('${d.id}','${p.id}',${i},'desd',this.checked)"><span class="desd-tag">DESD.</span></label>
+        <button class="ghost" onclick="treuAssig('${d.id}','${p.id}',${i})">✕</button>
+      </div>`;
+    }).join('');
+    const colsInputs = d.variable && p.id!==cfg.periodes[0].id ? `
+      <div class="subttl">Columnes d'aquest període</div>
+      <div class="cols-grid">${cfg.cols.map(col=>`
+        <div><label title="${esc(TIPUS_COL[col.tipus])}">${esc(col.nom)}</label>
+        <input type="number" min="0" step="0.5" value="${(e.cols||{})[col.id]??''}" placeholder="0" onchange="setColVal('${d.id}','${p.id}','${col.id}',this.value)"></div>`).join('')}
+      </div>`:'';
+    const residuCls=pr.residu<-0.005?'neg':'';
+    return `<div class="periode">
+      <h4>${esc(d.variable?p.nom:(cfg.periodes.length>1?'Horari setmanal (uniforme tot el curs)':p.nom))}
+        <span class="setm">${d.variable?p.setmanes+' setm':''}</span></h4>
+      <div class="subttl">Docència amb alumnes per grups</div>
+      ${files||'<div class="hint" style="margin-bottom:6px">Cap grup assignat.</div>'}
+      ${cfg.grups.length?`<div class="dg-fila"><select id="nou-${d.id}-${p.id}" style="flex:2"><option value="">— Afegeix un grup —</option>${cfg.grups.map(g=>`<option value="${g.id}">${esc(g.nom)||'(sense nom)'}</option>`).join('')}</select><button class="mini" onclick="afegeixAssig('${d.id}','${p.id}',document.getElementById('nou-${d.id}-${p.id}').value)">+</button></div>`:'<div class="hint">Defineix grups a la configuració.</div>'}
+      ${colsInputs}
+      <div class="residu ${residuCls}">${pr.residu>=-0.005&&pr.residu<=0.05?'Quadra a '+f(JORNADES[d.jornada].perm):(pr.residu>0?'Per assignar (guàrdies…): <strong>'+f(pr.residu)+'</strong>':'Excés: <strong>'+f(-pr.residu)+'</strong>')} — total ${f(pr.total)} = ${f(pr.lect)} lect + ${f(pr.compl)} compl + ${f(pr.chlGaudida)} CHL</div>
+    </div>`;
+  }).join('');
+  const traça=c.traca.map(t=>`
+    ${c.traca.length>1?`<div class="pas" style="color:var(--muted)">— ${esc(t.nom)} —</div>`:''}
+    ${t.passos.map(pp=>`<div class="pas">▸ ${esc(pp)}</div>`).join('')}`).join('');
+  const anot=c.anotacio?`<div class="anotacio"><h4>${esc(c.anotacio.titol)}</h4>${c.anotacio.linies.map(l=>`<div class="lin">▸ ${esc(l)}</div>`).join('')}</div>`:'';
+  return `<div class="fitxa-grid">
+    <div>
+      <h3>Detall — ${esc(d.nom)||'docent'}</h3>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px">
+        <div style="min-width:100px"><label>Jornada</label><select onchange="set('${d.id}','jornada',this.value)">${Object.entries(JORNADES).map(([k,v])=>`<option value="${k}"${k===d.jornada?' selected':''}>${v.label}</option>`).join('')}</select></div>
+        <div style="flex:1;min-width:130px"><label>Departament</label><input type="text" value="${esc(d.dept)}" onchange="set('${d.id}','dept',this.value)"></div>
+        <div style="padding-top:16px;display:flex;align-items:center;gap:6px"><input type="checkbox" id="c180-${d.id}" ${d.mes180?'checked':''} onchange="set('${d.id}','mes180',this.checked)"><label for="c180-${d.id}" style="margin:0;font-size:13px;color:var(--ink)">&gt;180 alumnes (+1 CHL)</label></div>
+      </div>
+      ${entrada}
+      <div class="subttl">Notes</div>
+      <textarea rows="2" placeholder="Observacions (detall de les lectives, acords…)" onchange="set('${d.id}','notes',this.value)">${esc(d.notes)}</textarea>
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+        <button class="mini primary" onclick="ferAjustaGuardies('${d.id}')">⟳ Ajusta guàrdies al residu</button>
+        <button class="mini" onclick="duplicaDocent('${d.id}')">Duplica</button>
+        <button class="mini danger" onclick="eliminaDocent('${d.id}')">Elimina</button>
+      </div>
+    </div>
+    <div>
+      <h3>Fitxa resum</h3>
+      <div class="kpis">
+        <div class="kpi"><div class="v">${f(c.dd)}</div><div class="l">Amb alumnes${d.variable?' pond.':''}</div></div>
+        <div class="kpi"><div class="v">${f(c.lect)}</div><div class="l">Total lectives${d.variable?' pond.':''}</div></div>
+        <div class="kpi"><div class="v">${f(c.compl)}</div><div class="l">Complementàries</div></div>
+        <div class="kpi destacat"><div class="v">${f(c.chl)}</div><div class="l">CHL</div></div>
+        <div class="kpi destacat"><div class="v">${f(c.total)}</div><div class="l">Total${d.variable?' pond.':''}</div></div>
+      </div>
+      ${anot}
+      <div class="traca">${traça}</div>
+      <div class="vals">${c.vals.map(v=>`<div class="val ${v.lvl}"><span class="tag">${v.lvl==='ok'?'✓':v.lvl==='warn'?'!':'✕'} ${esc(v.tag)}</span><span>${v.txt}</span></div>`).join('')}</div>
+    </div>
+  </div>`;
+}
+
+function renderClaustre(){
+  const t=document.getElementById('taulaClaustre');
+  const depts=[...new Set(estat.docents.map(d=>d.dept||'(Sense departament)'))].sort((a,b)=>a.localeCompare(b,'ca'));
+  if(!estat.docents.length){
+    t.innerHTML=`<tr><td class="hint" style="padding:16px;border:none">Comença amb «＋ Introdueix perfil de professor/a».</td></tr>`;
+    return;
+  }
+  const nCols=cfg.cols.length, nTotal=6+nCols+5;
+  const cap=`<thead><tr>
+    <th>Professorat</th><th>Abrev.</th><th>Codi</th>
+    <th title="Tutor/a de grup">Tut.</th><th title="FP amb FEMPO: horari variable per períodes">FP</th>
+    <th class="grup-dd" title="Suma automàtica de la docència per grups (fitxa)">Lectives amb alumnes (grups)</th>
+    ${cfg.cols.map(c=>`<th class="grup-${c.tipus}" title="${esc(TIPUS_COL[c.tipus])}${c.guardia?' · residu automàtic':''}">${esc(c.nom)}${c.guardia?' ⟳':''}</th>`).join('')}
+    <th class="grup-total">Total lectives</th>
+    <th class="grup-chl" title="Automàtic segons el diagrama oficial">CHL</th>
+    <th class="grup-total" title="Ha de quadrar amb la permanència">Total</th>
+    <th>Estat</th><th></th>
+  </tr></thead>`;
+  let cos='';
+  const sumaBuida=()=>({grups:0, cols:Object.fromEntries(cfg.cols.map(c=>[c.id,0])), lect:0, chl:0, total:0});
+  const tot=sumaBuida();
+  depts.forEach(dept=>{
+    const docs=estat.docents.filter(d=>(d.dept||'(Sense departament)')===dept);
+    const sub=sumaBuida();
+    cos+=`<tr class="dept"><td colspan="${nTotal}">${esc(dept)}<span class="comptador">${docs.length} docent${docs.length===1?'':'s'}</span></td></tr>`;
+    docs.forEach(d=>{
+      const c=computa(d);
+      const e0=d.per[cfg.periodes[0].id];
+      sub.grups+=c.p0.ddGrups; sub.lect+=c.lect; sub.chl+=c.chl; sub.total+=c.total;
+      cfg.cols.forEach(col=>sub.cols[col.id]+=+((e0.cols||{})[col.id])||0);
+      const oberta=estat.obert===d.id;
+      const traTxt=c.traca.map(tr=>tr.passos.join(' · ')).join(' | ');
+      cos+=`<tr class="fila${oberta?' oberta':''}" data-id="${d.id}">
+        <td class="txt"><input class="nomInp" type="text" value="${esc(d.nom)}" placeholder="Nom i llinatges" onchange="set('${d.id}','nom',this.value)"></td>
+        <td><input class="curtInp" type="text" value="${esc(d.abrev)}" placeholder="ABR" onchange="set('${d.id}','abrev',this.value)"></td>
+        <td><input class="curtInp" type="text" value="${esc(d.codi)}" placeholder="codi" onchange="set('${d.id}','codi',this.value)"></td>
+        <td><input type="checkbox" ${d.tutor?'checked':''} onchange="set('${d.id}','tutor',this.checked)"></td>
+        <td><input type="checkbox" ${d.variable?'checked':''} onchange="set('${d.id}','variable',this.checked)"></td>
+        <td class="num auto" title="Detall per grups a la fitxa ▾">${f(c.p0.ddGrups)}</td>
+        ${cfg.cols.map(col=>`<td><input type="number" min="0" step="0.5" value="${(e0.cols||{})[col.id]??''}" onchange="setColVal('${d.id}','${cfg.periodes[0].id}','${col.id}',this.value)"></td>`).join('')}
+        <td class="num auto">${f(c.p0.lect)}</td>
+        <td class="chl" title="${esc(traTxt)}">${f(c.p0.chlGen)}</td>
+        <td class="total ${Math.abs(c.p0.residu)<=0.05?'':'err'}" title="${Math.abs(c.p0.residu)<=0.05?'Quadra':(c.p0.residu>0?'Falten '+f(c.p0.residu):'Sobren '+f(-c.p0.residu))}">${f(c.p0.total)}</td>
+        <td><span class="dot ${c.pitjor}"></span></td>
+        <td><button class="ghost" style="color:var(--accent-ink);font-size:14px" onclick="toggleFitxa('${d.id}')" title="Obre/tanca la fitxa">${oberta?'▴':'▾'}</button></td>
+      </tr>`;
+      if(oberta) cos+=`<tr class="fitxa"><td colspan="${nTotal}">${fitxaHTML(d)}</td></tr>`;
+    });
+    cos+=`<tr class="subtotal"><td colspan="5" class="txt">Subtotal ${esc(dept)}</td>
+      <td class="num">${f(sub.grups)}</td>
+      ${cfg.cols.map(col=>`<td class="num">${sub.cols[col.id]?f(sub.cols[col.id]):''}</td>`).join('')}
+      <td class="num">${f(sub.lect)}</td><td class="num">${f(sub.chl)}</td><td class="num">${f(sub.total)}</td><td colspan="2"></td></tr>`;
+    cos+=`<tr class="afegir-linia"><td colspan="${nTotal}"><button class="mini" onclick="nouDocentA('${(dept==='(Sense departament)'?'':dept).replace(/'/g,"\\'")}')">+ Afegeix línia buida a ${esc(dept)}</button></td></tr>`;
+    tot.grups+=sub.grups; tot.lect+=sub.lect; tot.chl+=sub.chl; tot.total+=sub.total;
+    cfg.cols.forEach(col=>tot.cols[col.id]+=sub.cols[col.id]);
+  });
+  cos+=`<tr class="gran-total"><td colspan="5" class="txt">Totals del claustre</td>
+    <td class="num">${f(tot.grups)}</td>
+    ${cfg.cols.map(col=>`<td class="num">${tot.cols[col.id]?f(tot.cols[col.id]):''}</td>`).join('')}
+    <td class="num">${f(tot.lect)}</td><td class="num">${f(tot.chl)}</td><td class="num">${f(tot.total)}</td><td colspan="2"></td></tr>`;
+  t.innerHTML=cap+'<tbody>'+cos+'</tbody>';
+}
+
+function renderTot(){ normalitza(); renderCfg(); renderDash(); renderClaustre(); }
+
+(async ()=>{
+  if(modeServidor()){ cfg=cfgPerDefecte(); normalitza(); renderTot(); await iniciaServidor(); }
+  else{ await carrega(); if(!cfg.grups.length&&!estat.docents.length) document.getElementById('cfgPanel').open=true; renderTot(); }
+})();
+</script>
+</body>
+</html>
